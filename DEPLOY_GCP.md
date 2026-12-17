@@ -11,14 +11,17 @@ A arquitetura em nuvem adota os princípios de *Serverless*, menor privilégio d
 1. **Google Cloud Run (Compute Layer):**
    - **Serviço Web:** `atlas-erp`
    - **Região:** `southamerica-east1` (São Paulo)
-   - **Recursos:** 1 GiB RAM, 1 vCPU, concorrência 8 requisições por container, escalonamento automático de 0 a 5 instâncias.
-   - **Comunicação:** Conexão nativa e criptografada via Unix Socket do Cloud SQL Proxy (`/cloudsql/PROJECT:REGION:INSTANCE`).
+   - **Recursos:** 1 GiB RAM, 1 vCPU, concorrência 8 requisições por container, escalonamento automático de 0 a 5 instâncias (*scale-to-zero*).
+   - **Comunicação:** Conexão criptografada via TLS com o TiDB Cloud Serverless (`mysql+pymysql://...`).
 
-2. **Google Cloud SQL (Database Layer):**
-   - **Instância:** `atlaserp-db`
-   - **Engine:** MySQL 8.4 LTS
-   - **Banco:** `atlas_erp`
-   - **Segurança de Rede:** Acesso restrito a conexões autorizadas via Service Account e Cloud SQL Proxy (sem IP público aberto para a internet).
+2. **TiDB Cloud Serverless (Database Layer — FinOps $0/mês):**
+   - **Região:** São Paulo (`sa-east-1`)
+   - **Engine:** Compatível com MySQL 8.0+
+   - **Otimização de Custos (FinOps):** Em dezembro/2026, a base foi migrada do Google Cloud SQL (~R$ 523/mês fixos por CPU/disco 24h) para o **TiDB Cloud Starter Serverless** (custo fixo zerado com trava de gasto em `$0.00`), eliminando 99,7% da fatura mensal sem perda de performance ou compatibilidade com SQLAlchemy/Alembic.
+
+3. **Edge, Domínio & SSL:**
+   - **Domínio:** `erpatlas.nandatech.com.br` gerenciado via **Cloudflare DNS** (`CNAME` DNS Only).
+   - **Proxy & Certificado:** **Firebase Hosting** (`atlas-erp-73956.web.app`) com emissão automática de certificado SSL e rewrite para o serviço Cloud Run `atlas-erp`.
 
 3. **Google Secret Manager (Secret Management):**
    - `atlaserp_database_url`: String de conexão criptografada com credenciais do banco.
@@ -68,7 +71,7 @@ gcloud run deploy atlas-erp \
     --concurrency=8 \
     --max-instances=5 \
     --min-instances=0 \
-    --add-cloudsql-instances="${PROJECT_ID}:${REGION}:atlaserp-db" \
+    --clear-cloudsql-instances \
     --set-env-vars="FLASK_ENV=production,ERP_EMERGENCY_ADMIN_ENABLED=false,USE_PROXY_FIX=true" \
     --set-secrets="DATABASE_URL=atlaserp_database_url:latest,SECRET_KEY=atlaserp_secret_key:latest,FINANCIAL_ACCESS_PASSWORD=atlaserp_financial_password:latest"
 ```

@@ -52,30 +52,23 @@ Este documento é a fonte única de verdade compartilhada entre todas as convers
   - **DNS no Registro.br:** Configurada a Zona DNS em Modo Avançado com entradas validadas e respondendo ativamente:
     - CNAME `erpatlas` -> `atlas-erp-73956.web.app` (Atlas ERP).
     - Registros A (4 IPs) e CNAME `www` -> GitHub Pages (Landing Page).
-  - **Modo Demonstração (Live Demo de 1 Clique) & Proteção Anti-Sabotagem (Opção 1 + 3):**
-    - Adicionado botão de destaque "⚡ Entrar com 1 Clique (Demonstração)" em `login.html`.
-    - Adicionado suporte a credenciais demo universais (`admin` / `demo`) com preenchimento em 1 clique via chips interativos.
-    - Implementado endpoint dedicado `/login/demo` com criação imediata de sessão de Administrador e rastreamento em trilha de auditoria.
-    - Implementado desbloqueio em 1 clique para o Módulo Financeiro (`/financial/unlock/demo`) e suporte à senha `demo`.
-    - Exibição de indicador de status no cabeçalho do ERP: `🟢 Modo Demonstração • Vitrine NandaTech`.
-    - **Proteção Anti-Sabotagem da Vitrine:** Blindagem em `app/routes.py` para impedir que visitantes em sessão demo excluam o acervo original semeado (clientes, produtos base, motoristas, rotas e lançamentos financeiros). Novos cadastros criados pelos visitantes podem ser excluídos normalmente.
-    - Suíte de 166 testes automatizados executada e 100% aprovada (`166 passed`).
-    - Commits e push realizados com sucesso em `nandacarat-tech/AtlasERP`.
+  - **Firebase Hosting:** Domínio personalizado `erpatlas.nandatech.com.br` verificado com sucesso pelo Google com emissão automática de certificado SSL gratuito.
+  - **Atlas ERP:** Logotipo oficial NandaTech integrado na tela de login e cabeçalho, com commit e push em `nandacarat-tech/AtlasERP`.
+  - **Configuração de Proxy:** Criados `firebase.json` e `.firebaserc` com rewrite determinístico para o Cloud Run `atlas-erp` na região `southamerica-east1`.
 
-### Sessão de Auditoria Independente, Hardening de Frota, Concorrência e LGPD (2026-11-24)
-- **Tópico:** Auditoria defensiva interna (Red Team), remediação de Broken Access Control na frota, mitigação de race condition e inflação de estoque, minimização de dados pessoais (LGPD) e rastreabilidade criptográfica de release em produção.
+### Sessão de Otimização de Custos & Migração de Banco (2026-12-15 a 2026-12-17)
+- **Motivo:** A instância Cloud SQL MySQL 8.4 (`atlaserp-db` no projeto `atlas-erp-prod-2026`, região `southamerica-east1`) estava gerando cobrança fixa de ~R\$ 16,50/dia (previsão de R\$ 523/mês), representando 99,7% da fatura do Google Cloud.
 - **O que foi realizado:**
-  - **SEC-01 (Broken Access Control):** Bloqueio estrito de acesso anônimo (`HTTP 401`) em todos os endpoints de frota e devoluções (`/fleet/*`, `/api/fleet/*`). Matriz de RBAC por perfil implementada e testada: `CONSULTA` tem apenas leitura; `VENDEDOR` e `ESTOQUISTA` têm mutações bloqueadas com `403`; `GERENTE` e `ADMIN` possuem acesso operacional.
-  - **SEC-02 (Minimização de Dados / LGPD):** Exposição pública eliminada; serialização no backend refatorada para aplicar mascaramento automático de CPF (`***.***.025-**`), CNH (`*******0025`) e telefone para usuários com perfil `CONSULTA`. Perfis com permissão `fleet.manage` (`ADMIN`/`GERENTE`) mantêm acesso completo para gestão de escala e conformidade de trânsito.
-  - **SEC-03 (Concorrência e Integridade em Devoluções):** Neutralizado o exploit de inflação de estoque via *Ping-Pong* de status. Implementada trava atômica no banco (`UPDATE delivery_returns SET stock_restored = 1 WHERE id = :id AND stock_restored = 0`), garantindo que apenas uma transação vencedora efetue a reposição. Adicionada validação estrita *all-or-nothing* com `rollback()` caso a venda vinculada ou qualquer um de seus produtos não exista. Teste de concorrência multithread criado e validado.
-  - **SEC-04 (Proteção Anti-Sabotagem da Vitrine):** Refatorada a função `is_protected_demo_record` para identificar dinamicamente o acervo original semeado mesmo após re-seeds com IDs superiores. Registros semeados (ex: Rota ID 31) retornam `HTTP 403 Forbidden` com aviso educativo; registros efêmeros criados pelo visitante (ex: Rota ID 59) são excluídos com `HTTP 200 OK`.
-  - **Suíte de Testes Automatizada:** Expandida para **207 testes automatizados (100% GREEN / Aprovados)**.
-  - **Rastreabilidade de Release em Produção:**
-    - Revisão Ativa no Cloud Run: `atlas-erp-00017-9bt`
-    - Commit Git de Origem: `ba79c96`
-    - Container Image Digest: `southamerica-east1-docker.pkg.dev/atlas-erp-prod-2026/cloud-run-source-deploy/atlas-erp@sha256:b8f1c1eeb4bdc37188c1a15359f39b98c24aa787c0bcf5bfa4434d182602e41c`
-    - Status do Tráfego: 100% atendido pela revisão `atlas-erp-00017-9bt`.
+  1. **Parada imediata do Cloud SQL (15/12):** Instância `atlaserp-db` parada (`activationPolicy: NEVER`) para estancar a cobrança diária de CPU/memória.
+  2. **Novo banco MySQL gratuito (17/12):** Criada instância **TiDB Cloud Starter / Serverless** (`$0,00/mês`, limite de gasto travado em `$0.00`, sem cartão de crédito) na região **São Paulo (`sa-east-1`)**, host `gateway01.sa-east-1.prod.aws.tidbcloud.com:4000`, banco `test`.
+  3. **Migração no Google Cloud Run (`atlas-erp`):**
+     - Atualizado o segredo `atlaserp_database_url` no Secret Manager (versão 3) apontando para o TiDB Cloud via `mysql+pymysql://...` com TLS (`?ssl_verify_cert=false`).
+     - Removida a vinculação com o Cloud SQL (`--clear-cloudsql-instances`).
+     - Nova revisão **`atlas-erp-00019-n6k`** publicada em 100% do tráfego e validada funcionando na URL direta `https://atlas-erp-534057493749.southamerica-east1.run.app`.
+- **Pendências imediatas:**
+  1. ~~Excluir definitivamente a instância antiga `atlaserp-db` no projeto `atlas-erp-prod-2026`~~ (**Concluído em 17/12:** `deletion-protection` desativada e instância excluída; custo residual de Cloud SQL zerado).
+  2. ~~Corrigir o acesso via `erpatlas.nandatech.com.br`~~ (**Concluído em 17/12:** `CNAME erpatlas -> atlas-erp-73956.web.app` recriado na Cloudflare com DNS Only; validado respondendo `HTTP 200` com SSL em `https://erpatlas.nandatech.com.br/login`).
+  3. ~~*(Opcional)* Conferir/rodar seed de dados de demonstração no novo banco TiDB Cloud, se necessário.~~ (**Concluído em 17/12:** `atlaserp-seed-data` executado sem Cloud SQL; 500 clientes, 30 veículos, 25 rotas, 60 vendas e DRE populados no TiDB Cloud).
 
 ---
-
 

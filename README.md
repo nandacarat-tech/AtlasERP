@@ -3,7 +3,7 @@
 [![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![Flask](https://img.shields.io/badge/Framework-Flask%203.0-lightgrey?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
 [![SQLAlchemy](https://img.shields.io/badge/ORM-SQLAlchemy%202.0-red?logo=sqlalchemy&logoColor=white)](https://www.sqlalchemy.org/)
-[![MySQL](https://img.shields.io/badge/Database-MySQL%208.4%20LTS-orange?logo=mysql&logoColor=white)](https://www.mysql.com/)
+[![TiDB Cloud](https://img.shields.io/badge/Database-TiDB%20Cloud%20Serverless%20(MySQL)-orange?logo=mysql&logoColor=white)](https://tidbcloud.com/)
 [![Google Cloud](https://img.shields.io/badge/Cloud-Google%20Cloud%20Platform-4285F4?logo=google-cloud&logoColor=white)](https://cloud.google.com/)
 [![Cloud Run](https://img.shields.io/badge/Compute-Cloud%20Run%20(Serverless)-blueviolet?logo=google-cloud&logoColor=white)](https://cloud.google.com/run)
 [![Security](https://img.shields.io/badge/Security-RBAC%20%2B%20Immutable%20Audit-success)](https://owasp.org/)
@@ -15,8 +15,10 @@ Sistema ERP (*Enterprise Resource Planning*) modular, seguro e altamente escalá
 
 ## 📌 Demonstração em Produção (Live Demo)
 
-- 🔗 **Ambiente de Produção (Cloud Run):** [https://atlas-erp-534057493749.southamerica-east1.run.app](https://atlas-erp-534057493749.southamerica-east1.run.app)
-- 📍 **Região:** `southamerica-east1` (São Paulo, Brasil)
+- 🔗 **Ambiente de Produção (Live Demo):** [https://erpatlas.nandatech.com.br](https://erpatlas.nandatech.com.br)
+- 🌐 **Portfólio Oficial NandaTech:** [https://nandatech.com.br](https://nandatech.com.br)
+- 📍 **Região:** São Paulo, Brasil (`southamerica-east1` no GCP / `sa-east-1` no TiDB Cloud)
+- 💰 **Arquitetura FinOps:** 100% Serverless (*scale-to-zero* no Cloud Run + TiDB Cloud Serverless), com custo fixo mensal zerado.
 - 🔑 **Acesso Demonstrativo:** Credenciais de demonstração disponíveis sob consulta ou via provisionamento de papéis (*Roles*).
 
 ---
@@ -25,13 +27,13 @@ Sistema ERP (*Enterprise Resource Planning*) modular, seguro e altamente escalá
 
 ```mermaid
 flowchart TD
-    subgraph ClientLayer [Camada de Acesso]
+    subgraph ClientLayer [Camada de Acesso & Edge]
         User([Navegador / Dispositivo])
+        CF[Cloudflare DNS - erpatlas.nandatech.com.br]
+        FB[Firebase Hosting - SSL & Rewrite Proxy]
     end
 
     subgraph GCPCloud [Google Cloud Platform - southamerica-east1]
-        LB[Cloud Run Ingress / HTTPS / ProxyFix]
-        
         subgraph ServerlessCompute [Computação Serverless]
             CR[Atlas ERP Container - Flask / Gunicorn]
             Jobs[Cloud Run Jobs - Migrações & Seed]
@@ -40,18 +42,19 @@ flowchart TD
         subgraph SecurityVault [Gestão de Credenciais]
             SM[(Google Secret Manager)]
         end
-        
-        subgraph RelationalDB [Armazenamento de Dados]
-            CSQL[(Google Cloud SQL - MySQL 8.4 LTS)]
-        end
     end
 
-    User -->|HTTPS| LB
-    LB --> CR
+    subgraph ServerlessDB [TiDB Cloud - São Paulo sa-east-1]
+        TIDB[(TiDB Cloud Serverless - MySQL Compatible)]
+    end
+
+    User -->|HTTPS| CF
+    CF --> FB
+    FB -->|ProxyFix| CR
     CR -.->|Acessa Segredos em Runtime| SM
     Jobs -.->|Acessa Segredos em Runtime| SM
-    CR -->|Unix Socket / Cloud SQL Proxy| CSQL
-    Jobs -->|Unix Socket / Cloud SQL Proxy| CSQL
+    CR -->|MySQL + PyMySQL sobre TLS| TIDB
+    Jobs -->|MySQL + PyMySQL sobre TLS| TIDB
 ```
 
 ---
@@ -113,8 +116,8 @@ Para validação de performance e demonstração corporativa, o sistema conta co
 ## 🛠️ Tecnologias Utilizadas
 
 - **Linguagem & Backend:** Python 3.11+, Flask 3.0, Werkzeug, Jinja2
-- **Banco de Dados & ORM:** MySQL 8.4 LTS (Produção no Cloud SQL), SQLite (Desenvolvimento local), SQLAlchemy 2.0, Flask-Migrate (Alembic)
-- **Infraestrutura em Nuvem:** Google Cloud Platform (Cloud Run, Cloud SQL, Secret Manager, Cloud Build, Artifact Registry)
+- **Banco de Dados & ORM:** TiDB Cloud Serverless (MySQL-compatible, São Paulo `sa-east-1` em produção), SQLite (Desenvolvimento local), SQLAlchemy 2.0, Flask-Migrate (Alembic)
+- **Infraestrutura em Nuvem & FinOps:** Google Cloud Platform (Cloud Run, Cloud Run Jobs, Secret Manager, Cloud Build, Artifact Registry), Firebase Hosting (SSL/Proxy) e Cloudflare DNS
 - **Conteinerização:** Docker, Dockerfile multi-stage, Linux Alpine/Distroless
 - **Qualidade & Testes:** pytest (162 testes automatizados de unidade, integração e APIs)
 - **Frontend:** HTML5, CSS3 moderno com tema escuro (Dark Mode corporativo), SVG Icons, Vanilla JavaScript nativo e responsivo.
